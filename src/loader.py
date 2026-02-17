@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-from tempfile import mkdtemp
 
 from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
 from docling.chunking import HybridChunker
@@ -19,67 +18,87 @@ from langchain_milvus import Milvus
 from document import Document
 
 EMBED_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
-# Processing multiple files at once is much faster
-FILE_PATHS = ["https://arxiv.org/pdf/2408.09869", "https://arxiv.org/pdf/2306.07303"]
-
-
-# 1. Use Threaded Options for multi-core speedup
-pipeline_options = ThreadedPdfPipelineOptions()
-pipeline_options.do_ocr = True
-pipeline_options.allow_external_plugins = True
-pipeline_options.ocr_options = RapidOcrOptions()
-pipeline_options.ocr_batch_size = 4  # Process 4 pages in parallel for OCR
-
-# 2. Use ThreadedStandardPdfPipeline
-converter = DocumentConverter(
-    format_options={
-        InputFormat.PDF: FormatOption(
-            pipeline_options=pipeline_options,
-            pipeline_cls=ThreadedStandardPdfPipeline,
-            backend=PyPdfiumDocumentBackend,
-        )
-    }
-)
-
-# 3. Load all documents in one batch
-loader = DoclingLoader(
-    file_path=FILE_PATHS,
-    export_type=ExportType.DOC_CHUNKS,
-    chunker=HybridChunker(tokenizer=EMBED_MODEL_ID),
-    converter=converter,
-)
-
-print(f"Starting parallel processing of {len(FILE_PATHS)} documents...")
-docs = loader.load()
-print(f"Total chunks created: {len(docs)}")
+STORE_DIR = Path("store")
+DB_PATH = "vectorstore.db"
+COLLECTION_NAME = "docscan"
 
 embedding = HuggingFaceEmbeddings(model_name=EMBED_MODEL_ID)
 
-milvus_uri = str(Path(mkdtemp()) / "docling.db")
-vectorstore = Milvus.from_documents(
-    documents=docs,
-    embedding=embedding,
-    collection_name="docscan",
-    connection_args={"uri": milvus_uri},
-    index_params={"index_type": "FLAT"},
-    drop_old=True,
-)
+def get_vectorstore():
+    # Find all documents under store/
+    if not STORE_DIR.exists():
+        STORE_DIR.mkdir(parents=True, exist_ok=True)
+        
+    file_paths = [str(p) for p in STORE_DIR.glob("**/*") if p.is_file() and p.suffix.lower() in [".pdf", ".md", ".docx", ".pptx"]]
+    
+    db_file = Path(DB_PATH)
+    needs_rebuild = not db_file.exists()
+    
+    if not needs_rebuild and file_paths:
+        db_mtime = db_file.stat().st_mtime
+        for fp in file_paths:
+            if Path(fp).stat().st_mtime > db_mtime:
+                needs_rebuild = True
+                break
+    
+    if (needs_rebuild or not db_file.exists()) and file_paths:
+        print(f"Building/Updating database from {len(file_paths)} documents...")
+        
+        # 1. Use Threaded Options for multi-core speedup
+        pipeline_options = ThreadedPdfPipelineOptions()
+        pipeline_options.do_ocr = True
+        pipeline_options.allow_external_plugins = True
+        pipeline_options.ocr_options = RapidOcrOptions()
+        pipeline_options.ocr_batch_size = 4  # Process 4 pages in parallel for OCR
 
-# Search example
-query = "What is the main topic of these papers?"
-matching_docs = vectorstore.similarity_search_with_score(query, k=3)
+        # 2. Use ThreadedStandardPdfPipeline
+        converter = DocumentConverter(
+            format_options={
+                InputFormat.PDF: FormatOption(
+                    pipeline_options=pipeline_options,
+                    pipeline_cls=ThreadedStandardPdfPipeline,
+                    backend=PyPdfiumDocumentBackend,
+                )
+            }
+        )
 
-print(f"\nTop 3 results for query: '{query}'")
-for doc, score in matching_docs:
-    source = (
-        doc.metadata.get("dl_meta", {}).get("origin", {}).get("filename", "unknown")
-    )
-    print(
-        f"\n[Score: {score:.4f}][Source: {source}] Content: {doc.page_content[:200]}..."
-    )
+        # 3. Load all documents in one batch
+        loader = DoclingLoader(
+            file_path=file_paths,
+            export_type=ExportType.DOC_CHUNKS,
+            chunker=HybridChunker(tokenizer=EMBED_MODEL_ID),
+            converter=converter,
+        )
 
+        docs = loader.load()
+        print(f"Total chunks created: {len(docs)}")
+
+        return Milvus.from_documents(
+            documents=docs,
+            embedding=embedding,
+            collection_name=COLLECTION_NAME,
+            connection_args={"uri": DB_PATH},
+            index_params={"index_type": "FLAT"},
+            drop_old=True,
+        )
+    elif db_file.exists():
+        print("Loading existing database...")
+        return Milvus(
+            embedding_function=embedding,
+            collection_name=COLLECTION_NAME,
+            connection_args={"uri": DB_PATH},
+            index_params={"index_type": "FLAT"},
+        )
+    else:
+        print("No documents found and no database exists.")
+        return None
+
+vectorstore = get_vectorstore()
 
 def search_docs(query: str):
+    if vectorstore is None:
+        return []
+    
     results = vectorstore.similarity_search_with_score(query, k=3)
 
     return [
