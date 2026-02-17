@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from docling.backend.image_backend import ImageDocumentBackend
 from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
 from docling.chunking import HybridChunker
 from docling.datamodel.base_models import InputFormat
@@ -9,6 +10,7 @@ from docling.datamodel.pipeline_options import (
     ThreadedPdfPipelineOptions,
 )
 from docling.document_converter import DocumentConverter, FormatOption
+from docling.pipeline.simple_pipeline import SimplePipeline
 from docling.pipeline.threaded_standard_pdf_pipeline import ThreadedStandardPdfPipeline
 from langchain_docling import DoclingLoader
 from langchain_docling.loader import ExportType
@@ -29,7 +31,7 @@ def get_vectorstore():
     if not STORE_DIR.exists():
         STORE_DIR.mkdir(parents=True, exist_ok=True)
         
-    file_paths = [str(p) for p in STORE_DIR.glob("**/*") if p.is_file() and p.suffix.lower() in [".pdf", ".md", ".docx", ".pptx"]]
+    file_paths = [str(p) for p in STORE_DIR.glob("**/*") if p.is_file() and p.suffix.lower() in [".pdf", ".md", ".docx", ".pptx", ".jpg", ".jpeg", ".png"]]
     
     db_file = Path(DB_PATH)
     needs_rebuild = not db_file.exists()
@@ -58,7 +60,12 @@ def get_vectorstore():
                     pipeline_options=pipeline_options,
                     pipeline_cls=ThreadedStandardPdfPipeline,
                     backend=PyPdfiumDocumentBackend,
-                )
+                ),
+                InputFormat.IMAGE: FormatOption(
+                    pipeline_options=pipeline_options,
+                    pipeline_cls=ThreadedStandardPdfPipeline,
+                    backend=ImageDocumentBackend,
+                ),
             }
         )
 
