@@ -1,5 +1,9 @@
 from fastmcp import FastMCP
 import loader
+import logging
+
+logging.basicConfig(level=logging.DEBUG)
+log = logging.getLogger(__name__) 
 
 mcp = FastMCP("docscan")
 

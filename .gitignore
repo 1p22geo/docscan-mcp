@@ -15,3 +15,4 @@ store/
 vectorstore.db
 .vectorstore.db.lock
 
+*.bak
