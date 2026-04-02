@@ -10,7 +10,7 @@ def get_file_paths():
         for p in STORE_DIR.glob("**/*")
         if p.is_file()
         and p.suffix.lower()
-        in [".pdf", ".md", ".docx", ".pptx", ".jpg", ".jpeg", ".png"]
+        in [".pdf", ".md", ".docx", ".pptx", ".jpg", ".jpeg", ".png", ".txt"]
     ]
 
 
