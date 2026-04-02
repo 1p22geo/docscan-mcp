@@ -12,7 +12,6 @@ wheels/
 .direnv
 
 store/
-vectorstore.db
-.vectorstore.db.lock
+vectorstore.*
 
 *.bak

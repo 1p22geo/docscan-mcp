@@ -5,17 +5,17 @@ description = "A simple MCP server that serves documentation files."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "docling[ocr]>=2.73.1",
+    "docling>=2.73.1",
     "dotenv>=0.9.9",
+    "einops>=0.8.0",
     "fastmcp>=2.14.5",
     "langchain>=1.2.10",
     "langchain-core>=1.2.13",
     "langchain-docling>=2.0.0",
     "langchain-huggingface>=1.2.0",
-    "langchain-milvus>=0.3.3",
     "numpy>=2.4.2",
     "opencv-python-headless>=4.13.0.92",
-    "pymilvus[milvus-lite]>=2.6.9",
+    "pypdf>=5.4.0",
     "rapidocr-onnxruntime>=1.4.4",
     "sentence-transformers>=5.2.2",
     "setuptools<75",
