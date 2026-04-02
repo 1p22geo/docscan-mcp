@@ -5,6 +5,7 @@ DocScan is a Model Context Protocol (MCP) server that allows you to scan, index,
 ## Features
 
 - **Multi-format Support**: Parses PDF, DOCX, PPTX, XLSX, HTML, Markdown, and more.
+- **Image Support (Performance-first)**: OCRs standalone images and selectively OCRs weak/empty-text PDF pages.
 - **Advanced PDF Parsing**: Uses [Docling](https://github.com/DS4SD/docling) for high-fidelity document understanding, including tables and complex layouts.
 - **Vector Search**: Indexes document chunks into a local persistent vector index for semantic search.
 - **Asynchronous Indexing**: Decouples indexing from searching to prevent timeouts on large document sets.
@@ -58,6 +59,12 @@ You can tune indexing speed via environment variables:
 - `DOCSCAN_EMBED_CPU_THREADS` (default: `0`, let runtime decide)
 - `DOCSCAN_TEXT_CHUNK_SIZE` (default: `800`)
 - `DOCSCAN_TEXT_CHUNK_OVERLAP` (default: `80`)
+- `DOCSCAN_ENABLE_IMAGE_OCR` (default: `true`)
+- `DOCSCAN_ENABLE_PDF_PAGE_OCR_FALLBACK` (default: `true`)
+- `DOCSCAN_PDF_OCR_WEAK_TEXT_THRESHOLD` (default: `80`)
+- `DOCSCAN_PDF_OCR_MAX_PAGES` (default: `0`, unlimited weak pages)
+- `DOCSCAN_PDF_OCR_RENDER_SCALE` (default: `1.25`)
+- `DOCSCAN_OCR_MIN_CONFIDENCE` (default: `0.35`)
 
 Example:
 
@@ -92,7 +99,7 @@ Add the following to your Claude Desktop configuration:
 ## How it Works
 
 1. **Scanning**: The server monitors the `store/` directory.
-2. **Indexing (`reindex_docs`)**: It parses documents (fast PDF extraction first, Docling fallback) and chunks them. Chunks are embedded using `sentence-transformers` and stored in local index files (`vectorstore.db`, `vectorstore.db.vectors.npy`, `vectorstore.db.metadata.jsonl`).
+2. **Indexing (`reindex_docs`)**: It parses documents with fast paths first: text extraction, standalone image OCR, and selective OCR fallback for weak PDF pages. Chunks are embedded using `sentence-transformers` and stored in local index files (`vectorstore.db`, `vectorstore.db.vectors.npy`, `vectorstore.db.metadata.jsonl`).
 3. **Search (`search_docs`)**: Performs a similarity search against the indexed chunks and returns the most relevant sections with their sources and scores.
 
 ## Development

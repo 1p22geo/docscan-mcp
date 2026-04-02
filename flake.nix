@@ -13,6 +13,7 @@
     in
     {
       devShells.${system}.default = pkgs.mkShell {
+	OLLAMA_HOST = "http://192.168.50.7:9000";
         buildInputs = with pkgs; [
           python3
           uv
