@@ -3,12 +3,12 @@ name = "docscan"
 version = "0.1.0"
 description = "A simple MCP server that serves documentation files."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = "==3.14.1"
 dependencies = [
     "docling>=2.73.1",
     "dotenv>=0.9.9",
     "einops>=0.8.0",
-    "fastmcp>=2.14.5",
+    "fastmcp>=3",
     "langchain>=1.2.10",
     "langchain-core>=1.2.13",
     "langchain-docling>=2.0.0",
